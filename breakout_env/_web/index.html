@@ -26,11 +26,11 @@
       <div class="boards" id="boards">
         <figure class="board you" id="youBox">
           <figcaption><b>You</b><span class="stats"><span id="youScore">0 bricks</span> <span id="youLives">●●●</span></span></figcaption>
-          <div class="screen"><canvas id="youCanvas" aria-label="Your board"></canvas></div>
+          <div class="screen"><canvas id="youCanvas" width="480" height="480" aria-label="Your board"></canvas></div>
         </figure>
         <figure class="board ai">
           <figcaption><b id="aiName">AI</b><span class="stats"><span id="aiScore">0 bricks</span> <span id="aiLives">●●●</span></span></figcaption>
-          <div class="screen"><canvas id="aiCanvas" aria-label="The AI's board"></canvas></div>
+          <div class="screen"><canvas id="aiCanvas" width="480" height="480" aria-label="The AI's board"></canvas></div>
         </figure>
       </div>
       <div class="overlay" id="overlay"></div>
@@ -60,6 +60,7 @@
           <div><span>right</span><i><b id="pRight"></b></i></div>
         </div>
         <p class="small">The network's probabilities for each move. It plays the most likely one.</p>
+        <p class="small diag" id="diag"></p>
       </section>
     </aside>
   </main>

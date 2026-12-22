@@ -136,3 +136,6 @@ select { font: inherit; color: var(--ink); background: #fff; border: 1px solid v
   .frames { grid-template-columns: 1fr 1fr; max-width: 240px; }
 }
 @media (prefers-reduced-motion: reduce) { .probs b { transition: none; } }
+
+.diag { font-size: 0.72rem; opacity: 0.7; }
+.diag:empty { display: none; }

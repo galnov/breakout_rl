@@ -255,60 +255,81 @@
 
   // ---------------------------------------------------------------- drawing
   const boards = { you: $("youCanvas"), ai: $("aiCanvas") };
-  // the board's size is set here in pixels (a square as wide as its box), so no browser can stretch it
+  // The board's size is set here in pixels: the box as a square, and the canvas's bitmap to match.
+  // Drawing then uses board units (48 x 48) stretched to whatever the bitmap really is, so the picture
+  // always fills the board even in a browser that doesn't apply the bitmap's height.
   function fit(cv) {
     const box = cv.parentElement, W = box.clientWidth, d = Math.min(window.devicePixelRatio || 1, 2);
+    if (!W) return false;
     if (cv.dataset.css !== String(W)) {
       cv.dataset.css = String(W);
       cv.style.width = cv.style.height = W + "px";
       box.style.height = W + "px";
     }
-    const w = Math.max(1, Math.round(W * d));
-    if (cv.width !== w) { cv.width = w; cv.height = w; }
-    return w;
+    const w = String(Math.max(1, Math.round(W * d)));
+    if (cv.getAttribute("width") !== w) cv.setAttribute("width", w);
+    if (cv.getAttribute("height") !== w) cv.setAttribute("height", w);
+    return true;
+  }
+
+  let checked = false;
+  function selfCheck(cv) {                // notes a display problem at the bottom of the page, if there is one
+    if (checked || !cv.clientWidth) return;
+    checked = true;
+    const r = cv.getBoundingClientRect();
+    if (Math.abs(r.width - r.height) > 2 || Math.abs(cv.width - cv.height) > 2) {
+      $("diag").textContent = `Display note: board ${Math.round(r.width)}×${Math.round(r.height)}, canvas ` +
+        `${cv.width}×${cv.height}, pixel ratio ${window.devicePixelRatio} (adjusted automatically)`;
+    }
   }
 
   function drawBoard(cv, b, prev, alpha, who) {
-    const w = fit(cv), g = cv.getContext("2d"), k = w / C.SCREEN;
-    g.clearRect(0, 0, w, w);
+    if (!fit(cv)) return;
+    const g = cv.getContext("2d"), sx = cv.width / C.SCREEN, sy = cv.height / C.SCREEN;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.setTransform(sx, 0, 0, sy, 0, 0);                  // from here on: board units, 0..48 both ways
     g.fillStyle = "rgba(255,255,255,0.035)";            // a faint pixel grid: the network's 48 x 48 screen
-    for (let i = 0; i < C.SCREEN; i += 2) g.fillRect(i * k, 0, k, w);
+    for (let i = 0; i < C.SCREEN; i += 2) g.fillRect(i, 0, 1, C.SCREEN);
     if (!b) return;
     for (let r = 0; r < C.BRICK_ROWS; r++) for (let c = 0; c < C.BRICK_COLS; c++) {
       if (!b.bricks[r][c]) continue;
-      const x = c * C.BRICK_W * k, y = (C.BRICK_TOP + r * C.BRICK_H) * k;
+      const x = c * C.BRICK_W, y = C.BRICK_TOP + r * C.BRICK_H;
       g.fillStyle = COLORS[r];
-      roundRect(g, x + 0.5 * k * 0.2, y, (C.BRICK_W - 1) * k, (C.BRICK_H - 1) * k, k * 0.5);
+      roundRect(g, x + 0.1, y, C.BRICK_W - 1, C.BRICK_H - 1, 0.5);
       g.fillStyle = "rgba(255,255,255,0.22)";
-      g.fillRect(x + k * 0.4, y + k * 0.25, (C.BRICK_W - 1.8) * k, k * 0.35);
+      g.fillRect(x + 0.4, y + 0.25, C.BRICK_W - 1.8, 0.35);
     }
     for (const s of S.sparks) {
       if (s.who !== who) continue;
       g.globalAlpha = clamp(s.life * 2, 0, 1);
       g.fillStyle = s.color;
-      g.fillRect(s.x * k, s.y * k, k * 0.7, k * 0.7);
+      g.fillRect(s.x, s.y, 0.7, 0.7);
     }
     g.globalAlpha = 1;
     const lerp = (p, q) => p + (q - p) * alpha;           // smooth motion between two decisions
     const px = lerp(prev.px, b.px);
     g.fillStyle = who === "you" ? "#ff8a6e" : "#7fb8f0";
-    roundRect(g, (px - C.PADDLE_W / 2) * k, C.PADDLE_Y * k, C.PADDLE_W * k, 2 * k, k);
+    roundRect(g, px - C.PADDLE_W / 2, C.PADDLE_Y, C.PADDLE_W, 2, 1);
     if (!b.over) {
       const jumped = Math.abs(b.by - prev.by) > 6;
       const bx = jumped ? b.bx : lerp(prev.bx, b.bx), by = jumped ? b.by : lerp(prev.by, b.by);
       g.fillStyle = "#ffffff";
       g.shadowColor = "rgba(255,255,255,0.8)";
-      g.shadowBlur = k * 1.5;
+      g.shadowBlur = sx * 1.5;                           // shadows are measured in bitmap pixels
       g.beginPath();
-      g.arc(bx * k, by * k, k * 1.05, 0, Math.PI * 2);
+      g.arc(bx, by, 1.05, 0, Math.PI * 2);
       g.fill();
       g.shadowBlur = 0;
     } else {
+      g.setTransform(1, 0, 0, 1, 0, 0);                  // text in bitmap pixels
       g.fillStyle = "rgba(255,255,255,0.75)";
-      g.font = `700 ${Math.round(k * 4)}px ui-rounded, system-ui, sans-serif`;
+      g.font = `700 ${Math.round(sx * 4)}px ui-rounded, system-ui, sans-serif`;
       g.textAlign = "center";
-      g.fillText("Out of balls", w / 2, w * 0.62);
+      g.fillText("Out of balls", cv.width / 2, cv.height * 0.62);
     }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    selfCheck(cv);
   }
 
   function roundRect(g, x, y, w, h, r) {
