@@ -17,7 +17,7 @@
     you: null, ai: null,
     prevYou: null, prevAi: null,
     acc: 0,
-    busy: false,             // waiting for the network's decision
+    decision: null,          // the AI's next move, worked out ahead: { token, move } (null while it is computing)
     nets: [],                // [{ name, session }]
     net: null,
     info: null,              // the AI's last decision: { action, probs }
@@ -111,22 +111,32 @@
 
   function showBanner(t) { const b = $("banner"); b.textContent = t; b.hidden = false; }
 
-  // the AI's decision for the board it plays: the network's most likely action
-  async function aiMove(board) {
+  // The AI's next move, worked out as soon as the board changes, so a game step never waits for the network
+  // (waiting inside a step is what made the paddle and the ball jump back and forth).
+  function decide() {
+    const board = S.ai, token = S.token;
+    S.decision = null;
+    if (!board || board.over) { S.decision = { token, move: 0 }; return; }
     if (!S.net) {                                      // without a network: follow the ball
       const d = board.bx - board.px;
       S.info = null;
-      return d < -1 ? -1 : d > 1 ? 1 : 0;
+      S.decision = { token, move: d < -1 ? -1 : d > 1 ? 1 : 0 };
+      return;
     }
-    const net = S.net;
-    const x = new ort.Tensor("float32", board.observe(), [1, C.FRAMES, C.SCREEN, C.SCREEN]);
-    const out = await net.session.run({ [net.input]: x });
-    const logits = Array.from(out[net.output].data).slice(0, 3);
-    let best = 0;
-    logits.forEach((v, i) => { if (v > logits[best]) best = i; });
-    const mx = Math.max(...logits), e = logits.map((v) => Math.exp(v - mx)), z = e.reduce((p, q) => p + q, 0);
-    S.info = { action: best, probs: e.map((v) => v / z) };
-    return MOVES[best];
+    const net = S.net, obs = board.observe();
+    const x = new ort.Tensor("float32", obs, [1, C.FRAMES, C.SCREEN, C.SCREEN]);
+    net.session.run({ [net.input]: x }).then((out) => {
+      if (token !== S.token || board !== S.ai) return;  // a new game started meanwhile
+      const logits = Array.from(out[net.output].data).slice(0, 3);
+      let best = 0;
+      logits.forEach((v, i) => { if (v > logits[best]) best = i; });
+      const mx = Math.max(...logits), e = logits.map((v) => Math.exp(v - mx)), z = e.reduce((p, q) => p + q, 0);
+      S.info = { action: best, probs: e.map((v) => v / z) };
+      S.decision = { token, move: MOVES[best] };
+    }).catch((err) => {
+      showBanner("The network failed: " + (err.message || err));
+      S.phase = "over";
+    });
   }
 
   // your move: the arrow keys, or toward the pointer (without overshooting it)
@@ -156,14 +166,13 @@
     setPauseButton();
     hideOverlay();
     updateStats();
+    decide();
   }
 
   // one decision (1/15 s) for both boards
-  async function tick() {
+  function tick() {
     const race = S.mode === "race";
-    const token = S.token;
-    const aiAct = S.ai.over ? 0 : await aiMove(S.ai);
-    if (token !== S.token || S.phase !== "live") return;          // a new game started meanwhile
+    const aiAct = S.decision.move;
     if (race && !S.you.over) {
       S.prevYou = snap(S.you);
       effects(S.you.step(yourMove()), "you", true);
@@ -172,6 +181,7 @@
       S.prevAi = snap(S.ai);
       effects(S.ai.step(aiAct), "ai", !race);
     }
+    decide();
     updateStats();
     if (race) {
       const y = S.you, a = S.ai;
@@ -181,20 +191,6 @@
       showOverlay(`<div class="card"><h2>Game over</h2><div class="final"><span class="a">${S.ai.score}</span></div>
         <p>bricks with 3 balls. A new game starts in a moment.</p></div>`, false);
     }
-  }
-
-  async function pump() {
-    S.busy = true;
-    try {
-      while (S.phase === "live" && !S.paused && S.acc >= C.DT) {
-        S.acc -= C.DT;
-        await tick();
-      }
-    } catch (err) {
-      showBanner("The network failed: " + (err.message || err));
-      S.phase = "over";
-    }
-    S.busy = false;
   }
 
   function effects(ev, who, loud) {
@@ -345,7 +341,12 @@
     last = now;
     if (S.phase === "live" && !S.paused) {
       S.acc = Math.min(S.acc + dt, 3 * C.DT);
-      if (!S.busy && S.acc >= C.DT) pump();
+      while (S.phase === "live" && S.acc >= C.DT) {
+        const d = S.decision;
+        if (!d || d.token !== S.token) { S.acc = C.DT; break; }   // the network is still thinking: hold still
+        S.acc -= C.DT;
+        tick();
+      }
       for (const s of S.sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 60 * dt; s.life -= dt; }
       S.sparks = S.sparks.filter((s) => s.life > 0);
       if (S.restartAt && now > S.restartAt) newGame();
@@ -417,9 +418,11 @@
     S.mode = mode;
     document.querySelectorAll("#modes button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
     arena.classList.toggle("watch", mode === "watch");
-    $("hint").textContent = mode === "race"
-      ? "Move your paddle with the mouse or your finger, or click the board and use the arrow keys. Same bricks, same serves: whoever breaks more bricks with 3 balls wins."
-      : "The network plays on its own. Switch between the networks to see how its play changed as it learned.";
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    $("hint").textContent = mode === "watch"
+      ? "The network plays on its own. Switch between the networks to see how its play changed as it learned."
+      : touch ? "Slide your finger along the boards to move your paddle. Whoever breaks more bricks with 3 balls wins."
+      : "Move your paddle with the mouse, or click the board and use the arrow keys. Same bricks, same serves: whoever breaks more bricks with 3 balls wins.";
     if (mode === "watch") newGame(); else menu();
   }
   document.querySelectorAll("#modes button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));

@@ -53,11 +53,12 @@ body { background: var(--bg); color: var(--ink); line-height: 1.5; border-radius
 .board.ai figcaption b { color: var(--ai); }
 .stats { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; display: flex; gap: 10px; }
 .screen {
-  aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--screen);
+  position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--screen);
   box-shadow: inset 0 0 0 3px #0a1f1e, 0 10px 30px rgba(23, 48, 45, 0.18);
 }
 .board.you .screen { cursor: none; }
-.screen canvas { width: 100%; height: 100%; display: block; }
+.screen::before { content: ""; display: block; padding-top: 100%; }   /* a square even where aspect-ratio fails */
+.screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 .overlay {
   position: absolute; inset: 0; display: none; place-items: center; padding: 16px;
@@ -94,7 +95,7 @@ select { font: inherit; color: var(--ink); background: #fff; border: 1px solid v
 
 .frames { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .frames figure { margin: 0; position: relative; }
-.frames canvas { width: 100%; aspect-ratio: 1; display: block; image-rendering: pixelated; border-radius: 6px; background: #000; }
+.frames canvas { width: 100%; height: auto; aspect-ratio: 1; display: block; image-rendering: pixelated; border-radius: 6px; background: #000; }
 .frames figcaption { font-size: 0.78rem; color: var(--muted); margin-top: 4px; line-height: 1.3; }
 .probs { margin-top: 12px; display: grid; gap: 6px; }
 .probs div { display: grid; grid-template-columns: 3.2em 1fr; align-items: center; gap: 8px; font-size: 0.85rem; }
@@ -108,13 +109,30 @@ select { font: inherit; color: var(--ink); background: #fff; border: 1px solid v
   .side { display: grid; grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 600px) {
-  .top { flex-direction: column; align-items: stretch; padding: 14px 12px 10px; gap: 10px; }
-  .status { text-align: left; }
-  .modes button { flex: 1; }
-  .layout { padding: 0 10px 24px; gap: 14px; }
+  body { border-radius: 12px; }
+  .top { padding: 10px 10px 8px; gap: 8px; }
+  .modes { flex: 1; }
+  .modes button { flex: 1; padding: 7px 8px; font-size: 0.92rem; }
+  .status { display: none; }
+  .banner { margin: 0 10px 10px; font-size: 0.85rem; }
+  .layout { padding: 0 10px 14px; gap: 12px; }
   .boards { gap: 8px; }
-  .board figcaption { flex-direction: column; gap: 0; font-size: 0.85rem; padding-bottom: 4px; }
+  .arena.watch .boards { grid-template-columns: minmax(0, 1fr); }
+  .board figcaption { padding: 0 2px 4px; font-size: 0.8rem; flex-direction: column; align-items: stretch; gap: 0; line-height: 1.3; }
+  .board figcaption b { font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .arena.watch .board figcaption { flex-direction: row; justify-content: space-between; align-items: baseline; }
+  .stats { gap: 6px; }
   .screen { border-radius: 10px; }
-  .side { grid-template-columns: 1fr; }
+  .overlay { padding: 8px; }
+  .card { padding: 16px; }
+  .card h2 { font-size: 1.25rem; }
+  .card p { font-size: 0.88rem; margin-bottom: 12px; }
+  .card .final { font-size: 1.9rem; }
+  .side { grid-template-columns: 1fr; gap: 12px; }
+  .panel { padding: 12px; border-radius: 12px; }
+  .field { margin-bottom: 8px; }
+  select, .btn { padding: 7px 10px; }
+  .hint { font-size: 0.8rem; margin-top: 8px; }
+  .frames { grid-template-columns: 1fr 1fr; max-width: 240px; }
 }
 @media (prefers-reduced-motion: reduce) { .probs b { transition: none; } }
