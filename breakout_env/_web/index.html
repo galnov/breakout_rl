@@ -4,7 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pixel Breakout</title>
-  <link rel="stylesheet" href="style.css">
+  <script>
+    // Streamlit lets browsers keep these files for as long as they like, so a new version could go unseen.
+    // They are small, so they are always loaded fresh (the large ONNX Runtime files stay cached).
+    window.ASSET_V = String(Date.now());
+    document.write('<link rel="stylesheet" href="style.css?v=' + ASSET_V + '">');
+  </script>
 </head>
 <body>
   <header class="top">
@@ -60,7 +65,9 @@
   </main>
 
   <script src="ort.wasm.min.js"></script>
-  <script src="game.js"></script>
-  <script src="app.js"></script>
+  <script>
+    document.write('<script src="game.js?v=' + ASSET_V + '"><\/script>');
+    document.write('<script src="app.js?v=' + ASSET_V + '"><\/script>');
+  </script>
 </body>
 </html>

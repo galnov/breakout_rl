@@ -255,9 +255,15 @@
 
   // ---------------------------------------------------------------- drawing
   const boards = { you: $("youCanvas"), ai: $("aiCanvas") };
+  // the board's size is set here in pixels (a square as wide as its box), so no browser can stretch it
   function fit(cv) {
-    const r = cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(1, Math.round(r.width * d));
+    const box = cv.parentElement, W = box.clientWidth, d = Math.min(window.devicePixelRatio || 1, 2);
+    if (cv.dataset.css !== String(W)) {
+      cv.dataset.css = String(W);
+      cv.style.width = cv.style.height = W + "px";
+      box.style.height = W + "px";
+    }
+    const w = Math.max(1, Math.round(W * d));
     if (cv.width !== w) { cv.width = w; cv.height = w; }
     return w;
   }
