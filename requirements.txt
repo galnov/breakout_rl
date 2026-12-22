@@ -1,0 +1,4 @@
+# The web page (Streamlit Community Cloud installs this file). The networks run in the visitor's browser,
+# so PyTorch is not needed here.
+streamlit>=1.30
+numpy>=1.24

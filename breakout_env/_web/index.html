@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pixel Breakout</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <nav class="modes" id="modes" aria-label="Mode">
+      <button data-mode="race" aria-pressed="true">Race the AI</button>
+      <button data-mode="watch" aria-pressed="false">Watch the AI</button>
+    </nav>
+    <span class="status" id="status">Loading…</span>
+  </header>
+  <div class="banner" id="banner" hidden></div>
+
+  <main class="layout">
+    <section class="arena" id="arena">
+      <div class="boards" id="boards">
+        <figure class="board you" id="youBox">
+          <figcaption><b>You</b><span class="stats"><span id="youScore">0 bricks</span> <span id="youLives">●●●</span></span></figcaption>
+          <div class="screen"><canvas id="youCanvas" aria-label="Your board"></canvas></div>
+        </figure>
+        <figure class="board ai">
+          <figcaption><b id="aiName">AI</b><span class="stats"><span id="aiScore">0 bricks</span> <span id="aiLives">●●●</span></span></figcaption>
+          <div class="screen"><canvas id="aiCanvas" aria-label="The AI's board"></canvas></div>
+        </figure>
+      </div>
+      <div class="overlay" id="overlay"></div>
+    </section>
+
+    <aside class="side">
+      <section class="panel">
+        <label class="field">AI player <select id="stage"></select></label>
+        <div class="row">
+          <button class="btn primary" id="restart">New game</button>
+          <button class="btn" id="pause" aria-pressed="false">Pause</button>
+          <button class="btn icon" id="sound" aria-pressed="true" aria-label="Sound">🔊</button>
+        </div>
+        <p class="hint" id="hint"></p>
+      </section>
+
+      <section class="panel sees">
+        <h2>What the AI sees</h2>
+        <div class="frames">
+          <figure><canvas id="f0" width="48" height="48"></canvas><figcaption>previous screen</figcaption></figure>
+          <figure><canvas id="f1" width="48" height="48"></canvas><figcaption>current screen</figcaption></figure>
+        </div>
+        <h2 class="sub">What it chooses</h2>
+        <div class="probs" id="probs">
+          <div><span>left</span><i><b id="pLeft"></b></i></div>
+          <div><span>stay</span><i><b id="pStay"></b></i></div>
+          <div><span>right</span><i><b id="pRight"></b></i></div>
+        </div>
+        <p class="small">The network's probabilities for each move. It plays the most likely one.</p>
+      </section>
+    </aside>
+  </main>
+
+  <script src="ort.wasm.min.js"></script>
+  <script src="game.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
